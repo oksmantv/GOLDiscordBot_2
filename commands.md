@@ -47,6 +47,8 @@ The GOL Discord Bot is an all-in-one management tool for a military simulation (
 | `/updateroster` | — | Administrator | Roster |
 | `/feedback` | `event_date`? · `force`? | Admin or @Editor | Feedback |
 | `/updateevent` | `event_date` | Admin or @Editor | Raid-Helper |
+| `/yearreview` | `year`? · `public`? | Admin or @Editor | Year Review |
+| `/yearreviewsync` | `year`? · `overwrite`? | Admin or @Editor | Year Review |
 
 ---
 

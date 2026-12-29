@@ -110,6 +110,8 @@ class GOLBot(commands.Bot):
             logger.info("Loaded feedback_command Cog")
             await self.load_extension('commands.send_message_command')
             logger.info("Loaded send_message_command Cog")
+            await self.load_extension('commands.year_review_command')
+            logger.info("Loaded year_review_command Cog")
 
             # Print all app commands before syncing
             logger.info(f"App commands before sync: {[cmd.name for cmd in self.tree.get_commands()]} (total: {len(self.tree.get_commands())})")
