@@ -10,6 +10,7 @@ from services.composition_service import (
     normalize_composition,
     resolve_composition,
 )
+from services.year_review_markdown import build_year_review_markdown
 from services.year_review_service import compute_year_review
 
 
@@ -94,6 +95,14 @@ class YearReviewComputeTests(unittest.TestCase):
             ],
             today=self.today,
         )
+
+    def test_markdown_export_has_full_lists(self):
+        md = build_year_review_markdown(self.review)
+        self.assertTrue(md.startswith("# Year in Review - 2026"))
+        self.assertIn("| Operation Alpha | 2 |", md)
+        self.assertIn("## Training topics", md)
+        self.assertIn("| CQB Basics | 2 |", md)
+        self.assertIn("Compared to 2025", md)
 
     def test_counts(self):
         r = self.review

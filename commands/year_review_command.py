@@ -1,4 +1,5 @@
 import calendar
+import io
 import logging
 from datetime import datetime
 from typing import Optional
@@ -13,6 +14,7 @@ from services.composition_service import composition_sync_service
 from services.forum_tag_service import forum_tag_service
 from services.mission_poll_service import fetch_all_forum_threads
 from services.schedule_config_repository import schedule_config_repository
+from services.year_review_markdown import build_year_review_markdown
 from services.year_review_service import YearReview, year_review_service
 
 logger = logging.getLogger(__name__)
@@ -139,6 +141,23 @@ def build_year_review_embed(review: YearReview) -> discord.Embed:
     return embed
 
 
+class YearReviewDownloadView(discord.ui.View):
+    """Button that sends the full report as a .md file."""
+
+    def __init__(self, review: YearReview):
+        super().__init__(timeout=3600)
+        self.review = review
+
+    @discord.ui.button(label="Download full report (.md)", emoji="📄", style=discord.ButtonStyle.secondary)
+    async def download(self, interaction: discord.Interaction, button: discord.ui.Button):
+        markdown = build_year_review_markdown(self.review)
+        file = discord.File(
+            io.BytesIO(markdown.encode("utf-8")),
+            filename=f"year_review_{self.review.year}.md",
+        )
+        await interaction.response.send_message(file=file, ephemeral=True)
+
+
 class YearReviewCommand(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -186,7 +205,11 @@ class YearReviewCommand(commands.Cog):
         target_year = year or datetime.now(UK_TZ).year
         try:
             review = await year_review_service.build(interaction.guild.id, target_year)
-            await interaction.followup.send(embed=build_year_review_embed(review), ephemeral=not public)
+            await interaction.followup.send(
+                embed=build_year_review_embed(review),
+                view=YearReviewDownloadView(review),
+                ephemeral=not public,
+            )
         except Exception as e:
             logger.error(f"/yearreview failed: {e}", exc_info=True)
             await interaction.followup.send(f"❌ Could not build the year review: {e}", ephemeral=True)

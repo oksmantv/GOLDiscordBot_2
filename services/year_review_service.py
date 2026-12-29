@@ -56,6 +56,10 @@ class YearReview:
     top_mission_creators: list[tuple[str, int]] = field(default_factory=list)
     top_trainers: list[tuple[str, int]] = field(default_factory=list)
 
+    all_missions: list[tuple[str, int]] = field(default_factory=list)
+    all_trainings: list[tuple[str, int]] = field(default_factory=list)
+    all_mission_creators: list[tuple[str, int]] = field(default_factory=list)
+    all_trainers: list[tuple[str, int]] = field(default_factory=list)
     compositions: list[tuple[str, int]] = field(default_factory=list)
     missions_with_composition: int = 0
     missions_without_composition: int = 0
@@ -139,7 +143,9 @@ def _creator_key_and_label(name: str) -> tuple[str, str]:
     return label.casefold(), label
 
 
-def _top_creators(rows: Iterable[tuple[str, int]]) -> list[tuple[str, int]]:
+def _top_creators(
+    rows: Iterable[tuple[str, int]], limit: Optional[int] = TOP_N
+) -> list[tuple[str, int]]:
     counts: Counter = Counter()
     labels: dict[str, Counter] = {}
     for raw_name, _ in rows:
@@ -148,7 +154,7 @@ def _top_creators(rows: Iterable[tuple[str, int]]) -> list[tuple[str, int]]:
             continue
         counts[key] += 1
         labels.setdefault(key, Counter())[label] += 1
-    return [(labels[key].most_common(1)[0][0], n) for key, n in counts.most_common(TOP_N)]
+    return [(labels[key].most_common(1)[0][0], n) for key, n in counts.most_common(limit)]
 
 
 def _count_year(events: list, year: int, today: date) -> tuple[int, int, int]:
@@ -249,6 +255,11 @@ def compute_year_review(
     ]
     review.top_mission_creators = _top_creators(mission_creator_rows)
     review.top_trainers = _top_creators(trainer_rows)
+    # Full rankings (used by the markdown export)
+    review.all_missions = [(mission_labels[k], n) for k, n in mission_counts.most_common()]
+    review.all_trainings = [(training_labels[k], n) for k, n in training_counts.most_common()]
+    review.all_mission_creators = _top_creators(mission_creator_rows, None)
+    review.all_trainers = _top_creators(trainer_rows, None)
     review.compositions = composition_counts.most_common()
 
     # Polls
