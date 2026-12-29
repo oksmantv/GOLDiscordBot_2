@@ -6,6 +6,7 @@ from typing import Iterable, Optional
 
 from .composition_service import COMPOSITION_SEPARATOR
 from .event_repository import event_repository
+from .roster_service import RANK_PREFIXES
 from .mission_play_count_service import (
     canonicalize_history_name,
     normalize_mission_title,
@@ -95,10 +96,29 @@ def _training_key(name: str) -> str:
     return canonicalize_training_name(name).casefold()
 
 
+# Rank prefixes from the roster ("1Lt.", "Cpl.", ...) plus older shorthand.
+_RANK_PREFIX_RE = re.compile(
+    r"^(?:"
+    + "|".join(
+        re.escape(p.rstrip("."))
+        for p in sorted({*RANK_PREFIXES, "Am.", "Sgt.", "Lt.", "Cpt.", "Capt.", "Maj."}, key=len, reverse=True)
+    )
+    + r")\.?(?:\s+|$)",
+    re.IGNORECASE,
+)
+
+
 def _creator_key_and_label(name: str) -> tuple[str, str]:
-    """Collapse variants like '🛡 Oksman' / 'Oksman 🛡' / 'Oksman' to one key."""
-    label = re.sub(r"[^\w\s.\-]|_", "", name or "", flags=re.UNICODE)
+    """Collapse variants like '🛡 Oksman' / 'Oksman 🛡' / '1Lt. Oksman' to one key."""
+    label = re.sub(r"<a?:\w+:\d+>|:\w+:", " ", name or "")
+    label = re.sub(r"[^\w\s.\-]|_", "", label, flags=re.UNICODE)
     label = re.sub(r"\s+", " ", label).strip(" .-")
+    # Strip leading rank prefix(es); keep the name if nothing would remain.
+    while True:
+        stripped = _RANK_PREFIX_RE.sub("", label, count=1).strip(" .-")
+        if not stripped or stripped == label:
+            break
+        label = stripped
     return label.casefold(), label
 
 

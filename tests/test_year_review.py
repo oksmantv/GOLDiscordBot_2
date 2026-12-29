@@ -98,6 +98,17 @@ class YearReviewComputeTests(unittest.TestCase):
     def test_creators_are_merged(self):
         self.assertEqual(self.review.top_mission_creators[0], ("Oksman", 3))
 
+    def test_creator_rank_prefixes_and_emoji_are_stripped(self):
+        from services.year_review_service import _creator_key_and_label
+
+        for raw in ("Oksman", "🛡 Oksman", "Oksman 🛡", "1Lt. Oksman", "1Lt Oksman",
+                    "<:1Lt:1477456471892561972> Oksman", "Cpl. Oksman", "LCpl. oksman"):
+            self.assertEqual(_creator_key_and_label(raw)[0], "oksman", raw)
+        self.assertEqual(_creator_key_and_label("Blu.")[0], _creator_key_and_label("Blu")[0])
+        self.assertEqual(_creator_key_and_label("Cpl. Filth")[1], "Filth")
+        # A name that is only a rank token is kept rather than emptied.
+        self.assertEqual(_creator_key_and_label("Cpl.")[0], "cpl")
+
     def test_compositions(self):
         r = self.review
         self.assertEqual(dict(r.compositions), {"Infantry": 2, "Motorised": 1})
