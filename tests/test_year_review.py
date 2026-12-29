@@ -50,14 +50,15 @@ class CompositionParsingTests(unittest.TestCase):
         self.assertEqual(
             resolve_composition("Composition: Boterrised", ["Sunday"]), ("Boterrised", "text")
         )
-        self.assertEqual(normalize_composition("Airborne (MV-22)"), "Air Assault")
+        self.assertEqual(normalize_composition("Airborne (MV-22)"), "Airborne")
 
     def test_infantry_dropped_when_combined(self):
         self.assertEqual(normalize_composition("Amphibious / Infantry"), "Amphibious")
         self.assertEqual(normalize_composition("Infantry / Motorised"), "Motorised")
         self.assertEqual(normalize_composition("Infantry"), "Infantry")
-        self.assertEqual(composition_parts("Motorised / Mechanized"), ["Motorised", "Mechanized"])
-        self.assertEqual(composition_parts("Airborne"), ["Air Assault"])
+        self.assertEqual(composition_parts("Motorised / Mechanized"), ["Motorised", "Mechanised"])
+        self.assertEqual(composition_parts("Airborne"), ["Airborne"])
+        self.assertEqual(normalize_composition("Mechanized Infantry"), "Mechanised")
 
     def test_resolve_prefers_text_then_tags(self):
         self.assertEqual(resolve_composition("Composition: Armored", ["Infantry"]), ("Armored", "text"))
@@ -130,14 +131,49 @@ class YearReviewComputeTests(unittest.TestCase):
             "CQB Rotation 2 - Movement in Built Up Terrain": "CQB",
             "Mechanised Rotation - Session 1": "Mechanised",
             "Mechanised 1 - IFV Crews": "Mechanised",
-            "Mechanised Infantry 3": "Mechanised Infantry",
-            "Motorised Infantry - Combat": "Motorised Infantry",
+            "Mechanised Infantry 3": "Mechanised",
+            "Mechanized Infantry": "Mechanised",
+            "Motorised Infantry - Combat": "Motorised",
+            "Motorised Infantry Training": "Motorised",
+            "Motorised Refresher": "Motorised",
+            "Infantry Basics": "Infantry Basics",
             "60mm Mortars - Skills & Squad Context": "60mm Mortars",
-            "Amphibious Concepts (Continuation)": "Amphibious Concepts",
+            "Amphibious Concepts (Continuation)": "Amphibious",
+            "Amphibious Doctrine Basics": "Amphibious",
+            "Air Assault Exercise": "Air Assault",
             "Unspecified Ground Training & Hammer Specialist Pt.2": "Unspecified Ground Training & Hammer Specialist",
         }
         for raw, expected in cases.items():
             self.assertEqual(_training_series(raw), expected, raw)
+
+    def test_training_key_ignores_trailing_training(self):
+        from services.year_review_service import _training_key
+
+        self.assertEqual(
+            _training_key("Unspecified Ground Training & Hammer Specialist Training"),
+            _training_key("Unspecified Ground Training & Hammer Specialist"),
+        )
+
+    def test_mission_key_numerals_and_spacing(self):
+        from services.year_review_service import _mission_key, _mission_label, _training_series
+
+        key = _mission_key("Operation Broken Dome")
+        for variant in ("Operation Brockendome", "Operation Brokendome", "Operation Broken Dome"):
+            self.assertEqual(_mission_key(variant), key, variant)
+        self.assertEqual(_mission_label("Operation Brockendome", key), "Operation Broken Dome")
+        self.assertEqual(_training_series("MG/AT Range"), _training_series("Machine Gun Teams"))
+
+        self.assertEqual(
+            _mission_key("Operation Chernarus Break I"), _mission_key("Operation Chernarus Break 1")
+        )
+        self.assertEqual(_mission_key("Operation Broken Dome"), _mission_key("Operation Brokendome"))
+        # Different parts must stay different.
+        self.assertNotEqual(
+            _mission_key("Operation Chernarus Break II"), _mission_key("Operation Chernarus Break III")
+        )
+        self.assertEqual(
+            _mission_key("Operation Chernarus Break II"), _mission_key("Operation Chernarus Break 2")
+        )
 
     def test_creators_are_merged(self):
         self.assertEqual(self.review.top_mission_creators[0], ("Oksman", 3))

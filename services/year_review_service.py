@@ -92,8 +92,65 @@ def _classify(name: str, kind: str) -> str:
     return "played" if should_count_training_name(canonical) else "excluded"
 
 
+_ROMAN_NUMERALS = {
+    "i": "1", "ii": "2", "iii": "3", "iv": "4", "vi": "6",
+    "vii": "7", "viii": "8", "ix": "9",
+}
+
+
+# Known misspellings / alternate names, applied after the key is normalised.
+# alias key -> canonical key; canonical key -> display label.
+_MISSION_KEY_ALIASES = {
+    "brockendome": "brokendome",
+}
+_MISSION_LABEL_OVERRIDES = {
+    "brokendome": "Operation Broken Dome",
+}
+
+# training series (casefold) -> canonical series label
+_TRAINING_SERIES_ALIASES = {
+    "mg/at range": "Machine Gun Teams",
+}
+
+
 def _mission_key(name: str) -> str:
-    return normalize_mission_title(canonicalize_history_name(name), strip_event_wrapper=True)
+    """Key used to decide that two event names are the same mission.
+
+    Beyond the shared title normalisation this treats a trailing Roman numeral
+    as its digit ("Break I" == "Break 1") and ignores spaces
+    ("Broken Dome" == "Brokendome").  Single-letter V / X are left alone
+    because they are too ambiguous.
+    """
+    title = normalize_mission_title(canonicalize_history_name(name), strip_event_wrapper=True)
+    tokens = title.split()
+    if len(tokens) > 1 and tokens[-1] in _ROMAN_NUMERALS:
+        tokens[-1] = _ROMAN_NUMERALS[tokens[-1]]
+    key = "".join(tokens)
+    return _MISSION_KEY_ALIASES.get(key, key)
+
+
+def _mission_label(name: str, key: str) -> str:
+    return _MISSION_LABEL_OVERRIDES.get(key) or canonicalize_history_name(name)
+
+
+# Training topics named after a composition collapse to that composition
+# ("Mechanised Infantry", "Motorised Refresher" -> "Mechanised", "Motorised").
+# Infantry itself is not collapsed: "Infantry Basics" is its own topic.
+_TRAINING_COMPOSITION_RE = re.compile(
+    r"^(?P<label>mechani[sz]ed|motori[sz]ed|amphibious|air assault|airborne|battle ?bus)\b",
+    re.IGNORECASE,
+)
+_TRAINING_COMPOSITION_LABELS = {
+    "mechanised": "Mechanised",
+    "mechanized": "Mechanised",
+    "motorised": "Motorised",
+    "motorized": "Motorised",
+    "amphibious": "Amphibious",
+    "air assault": "Air Assault",
+    "airborne": "Airborne",
+    "battlebus": "Battlebus",
+    "battle bus": "Battlebus",
+}
 
 
 def _training_series(name: str) -> str:
@@ -110,11 +167,18 @@ def _training_series(name: str) -> str:
     value = re.sub(r"\brotation\b", " ", value, flags=re.IGNORECASE)
     value = re.sub(r"\s*\d+(?:\s*/\s*\d+)?\s*$", " ", value)
     value = re.sub(r"\s+", " ", value).strip(" .-–—")
-    return value or canonicalize_training_name(name)
+    value = value or canonicalize_training_name(name)
+    composition = _TRAINING_COMPOSITION_RE.match(value)
+    if composition:
+        return _TRAINING_COMPOSITION_LABELS[composition.group("label").lower()]
+    return _TRAINING_SERIES_ALIASES.get(value.casefold(), value)
 
 
 def _training_key(name: str) -> str:
-    return _training_series(name).casefold()
+    key = _training_series(name).casefold()
+    # "... Hammer Specialist Training" == "... Hammer Specialist"
+    stripped = re.sub(r"\s+training$", "", key)
+    return stripped or key
 
 
 # Rank prefixes from the roster ("1Lt.", "Cpl.", ...) plus older shorthand.
@@ -220,7 +284,7 @@ def compute_year_review(
 
                 key = _mission_key(event.name)
                 mission_counts[key] += 1
-                mission_labels[key] = canonicalize_history_name(event.name)
+                mission_labels[key] = _mission_label(event.name, key)
                 if first_played.get(key) == event.date and key not in new_keys:
                     new_keys.add(key)
                 mission_creator_rows.append((event.creator_name, 1))
