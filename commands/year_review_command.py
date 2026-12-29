@@ -96,7 +96,7 @@ def build_year_review_embed(review: YearReview) -> discord.Embed:
 
     # Top lists
     embed.add_field(name="🔁 Most replayed missions", value=_ranked(review.top_missions, "×"), inline=True)
-    embed.add_field(name="🎓 Most repeated trainings", value=_ranked(review.top_trainings, "×"), inline=True)
+    embed.add_field(name="🎓 Most frequent training topics", value=_ranked(review.top_trainings, " sessions"), inline=True)
     embed.add_field(name="\u200b", value="\u200b", inline=False)
     embed.add_field(name="✍️ Top mission makers", value=_ranked(review.top_mission_creators), inline=True)
     embed.add_field(name="🧑‍🏫 Top trainers", value=_ranked(review.top_trainers), inline=True)

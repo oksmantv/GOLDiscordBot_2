@@ -92,8 +92,25 @@ def _mission_key(name: str) -> str:
     return normalize_mission_title(canonicalize_history_name(name), strip_event_wrapper=True)
 
 
+def _training_series(name: str) -> str:
+    """Reduce a training name to its series/topic.
+
+    'CQB Rotation 2 - Movement in Built Up Terrain' -> 'CQB'
+    'Mechanised Rotation - Session 1'               -> 'Mechanised'
+    'Motorised Infantry - Combat'                   -> 'Motorised Infantry'
+    """
+    value = canonicalize_training_name(name)
+    value = re.split(r"\s+[-–—]\s+", value, maxsplit=1)[0]
+    value = re.sub(r"\([^)]*\)", " ", value)
+    value = re.sub(r"\b(?:session|part|pt)\.?\s*\d+(?:\s*/\s*\d+)?", " ", value, flags=re.IGNORECASE)
+    value = re.sub(r"\brotation\b", " ", value, flags=re.IGNORECASE)
+    value = re.sub(r"\s*\d+(?:\s*/\s*\d+)?\s*$", " ", value)
+    value = re.sub(r"\s+", " ", value).strip(" .-–—")
+    return value or canonicalize_training_name(name)
+
+
 def _training_key(name: str) -> str:
-    return canonicalize_training_name(name).casefold()
+    return _training_series(name).casefold()
 
 
 # Rank prefixes from the roster ("1Lt.", "Cpl.", ...) plus older shorthand.
@@ -219,7 +236,7 @@ def compute_year_review(
                 review.trainings_played += 1
                 key = _training_key(event.name)
                 training_counts[key] += 1
-                training_labels[key] = canonicalize_training_name(event.name)
+                training_labels.setdefault(key, _training_series(event.name))
                 trainer_rows.append((event.creator_name, 1))
 
     review.unique_missions = len(mission_counts)
@@ -230,7 +247,7 @@ def compute_year_review(
         (mission_labels[k], n) for k, n in mission_counts.most_common(TOP_N) if n >= 2
     ]
     review.top_trainings = [
-        (training_labels[k], n) for k, n in training_counts.most_common(TOP_N) if n >= 2
+        (training_labels[k], n) for k, n in training_counts.most_common(TOP_N)
     ]
     review.top_mission_creators = _top_creators(mission_creator_rows)
     review.top_trainers = _top_creators(trainer_rows)

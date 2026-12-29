@@ -95,6 +95,22 @@ class YearReviewComputeTests(unittest.TestCase):
         self.assertEqual(r.replayed_plays, 2)
         self.assertEqual(r.top_missions, [("Operation Alpha", 2)])
 
+    def test_training_series_grouping(self):
+        from services.year_review_service import _training_series
+
+        cases = {
+            "CQB Rotation 2 - Movement in Built Up Terrain": "CQB",
+            "Mechanised Rotation - Session 1": "Mechanised",
+            "Mechanised 1 - IFV Crews": "Mechanised",
+            "Mechanised Infantry 3": "Mechanised Infantry",
+            "Motorised Infantry - Combat": "Motorised Infantry",
+            "60mm Mortars - Skills & Squad Context": "60mm Mortars",
+            "Amphibious Concepts (Continuation)": "Amphibious Concepts",
+            "Unspecified Ground Training & Hammer Specialist Pt.2": "Unspecified Ground Training & Hammer Specialist",
+        }
+        for raw, expected in cases.items():
+            self.assertEqual(_training_series(raw), expected, raw)
+
     def test_creators_are_merged(self):
         self.assertEqual(self.review.top_mission_creators[0], ("Oksman", 3))
 
