@@ -24,6 +24,7 @@ _COMPOSITION_ALIASES = {
     "mechanized": "Mechanized",
     "mechanised": "Mechanized",
     "air assault": "Air Assault",
+    "airborne": "Air Assault",
     "amphibious": "Amphibious",
     "armored": "Armored",
     "armoured": "Armored",
@@ -93,7 +94,23 @@ def normalize_composition(
     for _, label in found:
         if label not in labels:
             labels.append(label)
+    # Infantry is played in every mission, so it only counts when it is the
+    # sole composition; otherwise the higher category (Amphibious, ...) wins.
+    if len(labels) > 1:
+        labels = [label for label in labels if label.lower() != "infantry"] or labels
     return COMPOSITION_SEPARATOR.join(labels)
+
+
+def composition_parts(stored: str) -> list[str]:
+    """Split a stored composition into counted categories.
+
+    Re-normalises so rows stored before alias changes (e.g. "Airborne",
+    "Amphibious / Infantry") are counted correctly without a resync.
+    """
+    normalized = normalize_composition(stored)
+    if not normalized:
+        return []
+    return [p.strip() for p in normalized.split(COMPOSITION_SEPARATOR.strip()) if p.strip()]
 
 
 def resolve_composition(
@@ -105,13 +122,16 @@ def resolve_composition(
     """Resolve a composition for a briefing.
 
     Returns ``(composition, source)`` where source is ``"text"`` or ``"tags"``.
-    The ``Composition:`` line in the briefing wins; forum tags are the fallback.
+    The ``Composition:`` line in the briefing wins when it names a known
+    composition.  Otherwise the thread's forum tags are used (they are curated,
+    so a typo like "Boterrised" in the text resolves to the "Amphibious" tag).
+    Unrecognised text is only kept as a last resort.
     """
     raw = extract_composition_from_text(text)
     if raw:
-        normalized = normalize_composition(raw, preferred_labels=preferred_labels)
-        if normalized:
-            return normalized, "text"
+        known = normalize_composition(raw, preferred_labels=preferred_labels, keep_unknown=False)
+        if known:
+            return known, "text"
 
     tag_text = " ".join(t for t in tag_names if t)
     if tag_text:
@@ -120,6 +140,11 @@ def resolve_composition(
         )
         if from_tags:
             return from_tags, "tags"
+
+    if raw:
+        unknown = normalize_composition(raw, preferred_labels=preferred_labels)
+        if unknown:
+            return unknown, "text"
 
     return None
 

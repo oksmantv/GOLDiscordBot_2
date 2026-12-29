@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Iterable, Optional
 
-from .composition_service import COMPOSITION_SEPARATOR
+from .composition_service import composition_parts
 from .event_repository import event_repository
 from .roster_service import RANK_PREFIXES
 from .mission_play_count_service import (
@@ -222,10 +222,8 @@ def compute_year_review(
                 composition = compositions.get(event.id)
                 if composition:
                     review.missions_with_composition += 1
-                    for part in composition.split(COMPOSITION_SEPARATOR.strip()):
-                        part = part.strip()
-                        if part:
-                            composition_counts[part] += 1
+                    for part in composition_parts(composition):
+                        composition_counts[part] += 1
                 else:
                     review.missions_without_composition += 1
 

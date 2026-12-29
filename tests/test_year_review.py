@@ -5,6 +5,7 @@ from datetime import date
 from types import SimpleNamespace
 
 from services.composition_service import (
+    composition_parts,
     extract_composition_from_text,
     normalize_composition,
     resolve_composition,
@@ -30,7 +31,7 @@ class CompositionParsingTests(unittest.TestCase):
     def test_normalize_known_and_variants(self):
         self.assertEqual(normalize_composition("motorized"), "Motorised")
         self.assertEqual(normalize_composition("Armoured platoon"), "Armored")
-        self.assertEqual(normalize_composition("Infantry + Armored"), "Infantry / Armored")
+        self.assertEqual(normalize_composition("Infantry + Armored"), "Armored")
 
     def test_normalize_unknown(self):
         self.assertEqual(normalize_composition("Weird Thing"), "Weird Thing")
@@ -38,6 +39,24 @@ class CompositionParsingTests(unittest.TestCase):
 
     def test_preferred_label_spelling(self):
         self.assertEqual(normalize_composition("infantry", preferred_labels=["INFANTRY"]), "INFANTRY")
+
+    def test_typo_in_text_falls_back_to_forum_tag(self):
+        self.assertEqual(
+            resolve_composition("Composition: Boterrised", ["Framework 3.0", "Sunday", "Amphibious"]),
+            ("Amphibious", "tags"),
+        )
+        # No usable tag: keep the raw text as last resort.
+        self.assertEqual(
+            resolve_composition("Composition: Boterrised", ["Sunday"]), ("Boterrised", "text")
+        )
+        self.assertEqual(normalize_composition("Airborne (MV-22)"), "Air Assault")
+
+    def test_infantry_dropped_when_combined(self):
+        self.assertEqual(normalize_composition("Amphibious / Infantry"), "Amphibious")
+        self.assertEqual(normalize_composition("Infantry / Motorised"), "Motorised")
+        self.assertEqual(normalize_composition("Infantry"), "Infantry")
+        self.assertEqual(composition_parts("Motorised / Mechanized"), ["Motorised", "Mechanized"])
+        self.assertEqual(composition_parts("Airborne"), ["Air Assault"])
 
     def test_resolve_prefers_text_then_tags(self):
         self.assertEqual(resolve_composition("Composition: Armored", ["Infantry"]), ("Armored", "text"))
@@ -127,7 +146,7 @@ class YearReviewComputeTests(unittest.TestCase):
 
     def test_compositions(self):
         r = self.review
-        self.assertEqual(dict(r.compositions), {"Infantry": 2, "Motorised": 1})
+        self.assertEqual(dict(r.compositions), {"Infantry": 1, "Motorised": 1})
         self.assertEqual(r.missions_with_composition, 2)
         self.assertEqual(r.missions_without_composition, 1)
 
